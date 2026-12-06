@@ -102,7 +102,11 @@ logger.setLevel(logging.INFO)
 join_db = JoinReqs
 BTN_URL_REGEX = re.compile(r"(\[([^\[]+?)\]\((buttonurl|buttonalert):(?:/{0,2})(.+?)(:same)?\))")
 
-imdb = Cinemagoer() 
+try:
+    imdb = Cinemagoer()
+except Exception as _imdb_err:
+    logger.error(f"IMDb init failed (poster/IMDb search disabled): {_imdb_err}")
+    imdb = None
 TOKENS = {}
 VERIFIED = {}
 # Structure: {user_id: {"v1": unix_timestamp, "v2": unix_timestamp_or_0}}
@@ -191,8 +195,14 @@ async def get_poster(query, bulk=False, id=False, file=None):
                 year = list_to_str(year[:1]) 
         else:
             year = None
+        if imdb is None:
+            return None
         loop = asyncio.get_event_loop()
-        movieid = await loop.run_in_executor(None, lambda: imdb.search_movie(title.lower(), results=10))
+        try:
+            movieid = await loop.run_in_executor(None, lambda: imdb.search_movie(title.lower(), results=10))
+        except Exception as err:
+            logger.error(f"IMDb search failed: {err}")
+            return None
         if not movieid:
             return None
         if year:
@@ -209,8 +219,14 @@ async def get_poster(query, bulk=False, id=False, file=None):
         movieid = movieid[0].movieID
     else:
         movieid = query
+    if imdb is None:
+        return None
     loop = asyncio.get_event_loop()
-    movie = await loop.run_in_executor(None, lambda: imdb.get_movie(movieid))
+    try:
+        movie = await loop.run_in_executor(None, lambda: imdb.get_movie(movieid))
+    except Exception as err:
+        logger.error(f"IMDb get_movie failed: {err}")
+        return None
     if not movie:
         return None
     if movie.get("original air date"):
@@ -737,8 +753,8 @@ async def get_token(bot, userid, link):
             bot_username = _temp.U_NAME
         except Exception:
             try:
-                from TechVJ.bot import StreamBot
-                bot_username = (await StreamBot.get_me()).username
+                from TechVJ.bot import TechVJBot
+                bot_username = (await TechVJBot.get_me()).username
             except Exception:
                 bot_username = ""
         params = urllib.parse.urlencode({
@@ -890,7 +906,7 @@ async def send_all(bot, userid, files, ident, chat_id, user_name, query):
     if 'is_shortlink' in settings.keys():
         ENABLE_SHORTLINK = settings['is_shortlink']
     else:
-        await save_group_settings(message.chat.id, 'is_shortlink', False)
+        await save_group_settings(chat_id, 'is_shortlink', False)
         ENABLE_SHORTLINK = False
     try:
         if ENABLE_SHORTLINK:
