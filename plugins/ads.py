@@ -48,7 +48,7 @@ async def add_ad_cmd(client, message):
 
 
 # /cancel — Cancel ad creation
-@Client.on_message(filters.command("cancel") & filters.private & filters.incoming)
+@Client.on_message(filters.command("cancel") & filters.private & filters.incoming, group=1)
 async def cancel_ad_cmd(client, message):
     user_id = message.from_user.id
     if user_id in AD_STATES:
